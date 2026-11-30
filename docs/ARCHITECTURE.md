@@ -14,7 +14,7 @@ app_proxy (umbrelOS)         web (nginx + static React)
                 └──────┬─────────────┘
                        │ ORGB binary protocol (TCP 6742)
                 ┌──────▼─────────────┐
-                │ openrgb            │  privileged, no published ports
+                │ openrgb            │  device-scoped, no published ports
                 │ OpenRGB SDK server  │  single process
                 └──────┬─────────────┘
                        │ SMBus / I2C / USB HID
@@ -23,7 +23,7 @@ app_proxy (umbrelOS)         web (nginx + static React)
 
 ## Why this split
 
-OpenRGB must be privileged: SMBus bus numbers and HID paths are machine-specific, and Docker cannot wildcard device nodes. Keeping it in its own container means the webhook parser, HTTP stack, and database never run with hardware privileges.
+OpenRGB needs raw device access, but it does not need full privileged mode. The container receives the host `/dev` tree plus device-cgroup rules for I2C (major 89), USB device nodes (major 189), and the host's HID raw major detected in `exports.sh`, with `SYS_RAWIO` for SMBus ioctls. Keeping it in its own container means the webhook parser, HTTP stack, and database never run with hardware privileges.
 
 The backend receives only read-only host views:
 
@@ -186,7 +186,7 @@ React 19 + Vite, no runtime CSS framework.
 
 | Service | Role |
 | --- | --- |
-| `openrgb` | privileged, healthchecked, internal only |
+| `openrgb` | device-scoped, healthchecked, internal only |
 | `backend` | unprivileged, read-only, healthchecked |
 | `web` | nginx static UI + same-origin API proxy |
 | `app_proxy` | umbrelOS routing metadata; no image |

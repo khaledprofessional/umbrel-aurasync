@@ -1,6 +1,8 @@
 # Host setup for RGB hardware
 
-AuraSync runs OpenRGB inside a privileged container, but the Linux kernel interfaces it needs belong to the **host**. This page covers the one-time setup, how to verify it, and what to do when hardware stays invisible.
+AuraSync's OpenRGB container receives only the device classes it needs through a `/dev` bind mount and device-cgroup rules. The kernel interfaces themselves still belong to the **host**, so this page documents optional, advanced setup for hardware that is not exposed by default.
+
+Normal installation does **not** require SSH. USB HID controllers work as soon as they are connected. SMBus/I2C setup is only needed if you want RAM or motherboard-header lighting on a host that does not expose those buses.
 
 ## What OpenRGB needs
 
@@ -11,9 +13,33 @@ AuraSync runs OpenRGB inside a privileged container, but the Linux kernel interf
 | USB fan controllers, AIOs, GPU logos | `/dev/hidraw*`, `/dev/bus/usb` | Corsair Commander, NZXT, Razer, EVGA, some GPUs |
 | GPU RGB | USB HID or SMBus | ASUS/MSI/Gigabyte/EVGA GPUs |
 
-The controller container is privileged because bus and HID paths are unique to every machine. The backend that parses webhooks is **not** privileged.
+The dedicated hardware container is **not privileged**. It receives device-cgroup rules for I2C (major 89), USB device nodes (major 189), and the host's dynamic HID raw major, detected in `aura-sync/exports.sh`. The backend that parses webhooks remains fully unprivileged.
 
-## One-time setup
+## Default path: no host changes
+
+1. Install AuraSync from umbrelOS and open it from the home screen.
+2. Connect any USB HID RGB device.
+3. Open **Devices → Rescan**.
+
+If devices appear, you are done. The dashboard shows detected devices and a degraded status with diagnostics when hardware is missing.
+
+### If device-scoped access loses a controller
+
+The device-cgroup rules cover I2C (major 89), USB device nodes (major 189), and the HID raw major detected in `exports.sh`. If a controller that previously worked disappears after this change, check the OpenRGB container log and the detected HID major first. As a last resort, the previous working fallback was:
+
+```yaml
+openrgb:
+  privileged: true
+  volumes:
+    - /dev:/dev
+    - /sys:/sys:ro
+```
+
+Remove `device_cgroup_rules` and `cap_add` if you use that fallback. It is broader than the current setup and must be justified in an App Store PR.
+
+## Optional advanced setup: expose SMBus
+
+Recent umbrelOS Raspberry Pi images already load `i2c-dev`. On other hosts, RAM and motherboard controllers may stay invisible until the host exposes SMBus. This is host-specific and outside AuraSync's control; use it only if you need those devices.
 
 Connect to the umbrelOS host over SSH:
 
@@ -27,14 +53,12 @@ ssh umbrel@umbrel.local
 sudo modprobe i2c-dev
 ```
 
-This creates `/dev/i2c-*`. Without it, OpenRGB can often still see USB devices but not RAM or SMBus motherboard controllers.
+This creates `/dev/i2c-*`. Without it, USB devices can still be discovered.
 
 ### 2. Load the chipset SMBus driver
 
-Most x86 systems need one of these:
-
 ```bash
-# Intel PCH (most umbrel Home / NUC / common servers)
+# Intel PCH (common on x86 servers and umbrel Home)
 sudo modprobe i2c-i801
 
 # AMD FCH / PCH
@@ -44,7 +68,7 @@ sudo modprobe i2c-piix4
 sudo modprobe i2c-nct6793
 ```
 
-Only the driver matching your chipset will load. Errors for the others are harmless. To see what your chipset is:
+Only the driver matching your chipset will load. Errors for the others are harmless. To identify the chipset:
 
 ```bash
 lspci -nn | grep -Ei 'ISA|SMBus|I2C'
@@ -58,7 +82,7 @@ echo i2c-i801 | sudo tee -a /etc/modules-load.d/aurasync.conf
 # Replace i2c-i801 with i2c-piix4 on AMD.
 ```
 
-Some umbrelOS updates may replace `/etc`; re-check the file after a major OS upgrade. The app’s **Settings → SMBus diagnostics** always shows the live state.
+Some umbrelOS updates may replace `/etc`; re-check the file after a major OS upgrade. **Settings → SMBus diagnostics** always shows the live state.
 
 ### 4. Verify
 
@@ -77,21 +101,11 @@ i2c-0   i2c   SMBus I801 adapter at f040   I2C adapter
 crw-rw---- 1 root i2c 89, 0 ... /dev/i2c-0
 ```
 
-You do **not** need to add your user to the `i2c` group for the app; the OpenRGB container is privileged.
+You do **not** need to add your user to the `i2c` group. The container receives device access through the device cgroup, not through host user groups.
 
-### 5. Restart AuraSync
+### 5. Rescan AuraSync
 
-In umbrelOS, open the app → **…** → **Restart**, or use the dashboard’s **Devices → Rescan**. OpenRGB’s entrypoint also attempts `modprobe` on every start, so a reboot of the app is often enough after module installation.
-
-## USB-only hardware
-
-Fan controllers, AIOs, and many GPU logos need no host module setup. The privileged container gets `/dev/hidraw*` and `/dev/bus/usb` automatically. If they remain invisible:
-
-- confirm the device is connected and powered;
-- check `lsusb` on the host;
-- check the OpenRGB supported-devices list;
-- inspect the OpenRGB container log for HID visibility warnings;
-- ensure no other vendor RGB service on the host is holding the device.
+In umbrelOS, open the app → **…** → **Restart**, or use the dashboard's **Devices → Rescan**. AuraSync never loads host kernel modules itself, so it cannot change host settings without your approval.
 
 ## Reading the diagnostics
 
@@ -103,24 +117,23 @@ Fan controllers, AIOs, and many GPU logos need no host module setup. The privile
 | SMBus driver | Whether `i2c-i801`, `i2c-piix4`, or `i2c-nct6793` is loaded |
 | I2C adapters | Count of `/sys/bus/i2c/devices/i2c-*` entries |
 | hidraw nodes | Count of `/sys/class/hidraw/hidraw*` entries |
-| Recommendations | Concrete commands based on the observed state |
+| Recommendations | Host-specific next steps based on the observed state |
 
-The app deliberately treats “module not loaded” as a warning rather than a hard failure: some kernels build the driver in, and USB-only setups do not need SMBus at all.
+The app deliberately treats a missing bus as a warning rather than a hard failure: some kernels build the driver in, and USB-only setups do not need SMBus at all.
 
 ## Common problems
 
 ### RAM sticks are missing
 
-1. `sudo modprobe i2c-dev`
-2. `sudo modprobe i2c-i801` or `i2c-piix4`
-3. Restart the app, then **Rescan**.
-4. Confirm the sticks are in OpenRGB’s supported list; RGB control differs by model and firmware.
-5. Some boards require enabling “SPD write” or disabling a BIOS “DRAM RGB” lock. Consult the OpenRGB wiki for your board.
+1. Confirm the host exposes SMBus (optional advanced setup above).
+2. Restart the app, then **Rescan**.
+3. Confirm the sticks are in OpenRGB's supported list; RGB control differs by model and firmware.
+4. Some boards require enabling "SPD write" or disabling a BIOS "DRAM RGB" lock. Consult the OpenRGB wiki for your board.
 
 ### Motherboard headers are missing
 
-- The controller may be a Super I/O device rather than SMBus; try `i2c-nct6793`.
-- ASUS boards sometimes need the `acpi_enforce_resources=lax` kernel parameter. This is a host bootloader change and is outside AuraSync’s control.
+- The controller may be a Super I/O device rather than SMBus; `i2c-nct6793` may help.
+- ASUS boards sometimes need the `acpi_enforce_resources=lax` kernel parameter. This is a host bootloader change and is outside AuraSync's control.
 - Only the ARGB header controller appears; individual strips are not separate devices.
 
 ### GPU is missing
@@ -128,6 +141,14 @@ The app deliberately treats “module not loaded” as a warning rather than a h
 - Many GPUs expose lighting over USB HID, not SMBus.
 - Check `lsusb` and whether OpenRGB supports the exact model.
 - Laptop GPUs and some OEM cards have no addressable lighting controller.
+
+### USB devices are missing
+
+- Confirm the device is connected and powered.
+- Check `lsusb` on the host.
+- Check the OpenRGB supported-devices list.
+- Inspect the OpenRGB container log for HID visibility warnings.
+- Ensure no other vendor RGB service on the host is holding the device.
 
 ### OpenRGB container exits repeatedly
 
@@ -138,11 +159,11 @@ sudo docker ps --filter name=aura-sync_openrgb
 sudo docker logs --tail 100 aura-sync_openrgb_1
 ```
 
-The entrypoint logs every module attempt and the visible `/dev` nodes. A failed `modprobe` is a warning, not an exit; an OpenRGB crash is a real failure.
+The entrypoint logs the visible `/dev` nodes. An OpenRGB crash is a real failure; missing device nodes are warnings.
 
-### OpenRGB logs “udev rules are not installed”
+### OpenRGB logs "udev rules are not installed"
 
-This warning is expected inside the container: the image does not run udev, and OpenRGB runs as root with privileged device access instead. It is informational unless a specific USB device still fails to appear.
+This warning is expected inside the container: the image does not run udev, and OpenRGB runs as root with device-cgroup rules instead. It is informational unless a specific USB device still fails to appear.
 
 ### `i2cdetect` shows nothing
 
@@ -164,7 +185,7 @@ Paths are resolved inside the host root, read-only. Use a path that exists on th
 
 ## Uninstall / rollback
 
-Removing the app removes its containers and app data. The host modules remain loaded until reboot; remove `/etc/modules-load.d/aurasync.conf` if you want to stop loading them automatically:
+Removing the app removes its containers and app data. Host modules you loaded manually remain loaded until reboot; remove `/etc/modules-load.d/aurasync.conf` if you want to stop loading them automatically:
 
 ```bash
 sudo rm /etc/modules-load.d/aurasync.conf

@@ -11,7 +11,7 @@ It is packaged as a complete Umbrel Community App Store with an OpenRGB hardware
 │       │             │              │          │       │               │
 │       └─────────────┴──────────────┴──────────┴───────┘               │
 │                              │                                        │
-│                    ┌─────────▼──────────┐   privileged, hardware only │
+│                    ┌─────────▼──────────┐  device-scoped, hardware only │
 │                    │ OpenRGB SDK server │   127.0.0.1:6742 (internal) │
 │                    └─────────┬──────────┘                             │
 │                              │ ORGB binary protocol                   │
@@ -79,75 +79,47 @@ It is packaged as a complete Umbrel Community App Store with an OpenRGB hardware
 
 ### 1. Publish the three images
 
-The package is complete, but container images must live in a registry your Umbrel can pull from. The included GitHub Actions workflow builds `linux/amd64` and `linux/arm64` images and pushes them to GitHub Container Registry.
+Container images must live in a public, permanent registry your Umbrel can pull from. The included GitHub Actions workflow builds `linux/amd64` and `linux/arm64` images and pushes them to GitHub Container Registry.
 
 ```bash
 # 1. Push this repository to GitHub (for example github.com/yourname/umbrel-aurasync).
 # 2. Point the app at your registry namespace.
 bash scripts/configure-registry.sh yourname
 
-# 3. Publish 1.0.0.
+# 3. Publish 1.0.4.
 git add -A
 git commit -m "Configure AuraSync for yourname"
-git tag v1.0.0
+git tag v1.0.4
 git push origin main --tags
 ```
 
 The **Publish images** workflow creates:
 
 ```text
-ghcr.io/yourname/aurasync-backend:1.0.0
-ghcr.io/yourname/aurasync-web:1.0.0
-ghcr.io/yourname/aurasync-openrgb:1.0.0
+ghcr.io/yourname/aurasync-backend:1.0.4
+ghcr.io/yourname/aurasync-web:1.0.4
+ghcr.io/yourname/aurasync-openrgb:1.0.4
 ```
 
 After the first push, open each package in GitHub → **Packages** → **Package settings** and set visibility to **Public**. Umbrel cannot pull private packages. `exports.sh` already points at the same owner and tag.
 
-> For an official App Store submission, pin the multi-arch image digests in `aura-sync/docker-compose.yml` after publishing:
-> `docker buildx imagetools inspect ghcr.io/yourname/aurasync-backend:1.0.0`.
+> For an official App Store submission, pin the multi-arch image digests after publishing:
+> `bash scripts/pin-images.sh`. The current `ttl.sh` URLs are expired and must not be shipped.
 
 ### 2. Add the community store
 
 1. Open **App Store** on your umbrelOS 2.0+ device.
 2. Open the **…** menu → **Community App Stores** → **Add community app store**.
-3. Enter `https://github.com/aurasync/umbrel-aurasync`.
+3. Enter `https://github.com/khaledprofessional/umbrel-aurasync`.
 4. Open the new **AuraSync Community App Store** and install **AuraSync**.
 
 The app opens on port **4287** (for example `http://umbrel.local:4287`). Umbrel login protects the dashboard. The webhook route is deliberately exempted so external tools can call it with their own bearer token.
 
-### 3. One-time host preparation
+### 3. Hardware visibility
 
-Most motherboards expose SMBus only after the kernel modules are loaded. Run this once on the umbrelOS host over SSH:
+No SSH or host changes are needed for normal use. USB fan controllers, AIO pumps, and GPU lighting use hidraw/USB HID and are picked up automatically. The dashboard's **Settings → SMBus diagnostics** shows detected buses, HID nodes, and any degraded state.
 
-```bash
-# Required for RAM and many motherboard RGB controllers.
-sudo modprobe i2c-dev
-
-# Intel chipset (most common on umbrel Home / x86 servers)
-sudo modprobe i2c-i801
-
-# …or AMD chipset
-# sudo modprobe i2c-piix4
-
-# Optional but useful for verification
-sudo apt-get update && sudo apt-get install -y i2c-tools
-i2cdetect -l
-ls -l /dev/i2c-*
-```
-
-Make it persistent across reboots:
-
-```bash
-echo i2c-dev | sudo tee /etc/modules-load.d/aurasync.conf
-echo i2c-i801 | sudo tee -a /etc/modules-load.d/aurasync.conf
-# use i2c-piix4 instead of i2c-i801 on AMD
-```
-
-Restart the app after loading modules. The dashboard’s **Settings → SMBus diagnostics** shows what the container can see. The OpenRGB startup log also reports every attempted module.
-
-USB fan controllers, AIO pumps, and GPU lighting are handled through hidraw and USB HID; the privileged controller container has access automatically. No udev rules are needed inside umbrelOS.
-
-See [docs/HOST-SETUP.md](docs/HOST-SETUP.md) for chipset names, verification, and troubleshooting.
+RAM and motherboard headers depend on the host exposing SMBus/I2C. Recent umbrelOS Pi images already do this. On hosts where SMBus is hidden, optional advanced setup is documented in [docs/HOST-SETUP.md](docs/HOST-SETUP.md). AuraSync never loads host kernel modules by itself.
 
 ## First configuration
 
@@ -239,13 +211,13 @@ Example `/widgets/status` response:
 | --- | --- |
 | Browser UI | Umbrel app proxy login (2FA supported) |
 | External webhooks | Bearer token, constant-time comparison, per-IP rate limit |
-| OpenRGB container | `privileged: true` — unavoidable for arbitrary SMBus/HID topologies; no published port |
+| OpenRGB container | No privileged mode; `/dev` mount plus device-cgroup rules for I2C, USB, and HID only; no published port |
 | Backend | Non-root UID 1000, read-only rootfs, all capabilities dropped, `no-new-privileges` |
 | Host telemetry | `/`, `/proc`, `/sys` mounted **read-only**; storage paths resolve inside `/host/root` and cannot escape it |
 | Network | Only the app proxy is published; OpenRGB SDK, backend, and widget ports stay on the internal bridge |
 | Persistence | SQLite and logs under `${APP_DATA_DIR}/data`, writable only by the backend |
 
-The OpenRGB container is the only privileged service. It has no reverse proxy, no external port, and runs exactly one process: the OpenRGB server. The application code that parses webhooks runs unprivileged in a separate container.
+The OpenRGB container is the only hardware-facing service. It has no reverse proxy, no external port, and runs exactly one process: the OpenRGB server. It is not privileged: it receives access only to I2C, USB device, and HID device nodes through device-cgroup rules, with `SYS_RAWIO` for SMBus ioctls. The application code that parses webhooks runs unprivileged in a separate container.
 
 Hardware RGB control is inherently low-level. OpenRGB warns that reverse-engineered SMBus protocols can, in rare cases, misbehave on faulty firmware. Use supported hardware and keep backups of any vendor lighting profiles.
 

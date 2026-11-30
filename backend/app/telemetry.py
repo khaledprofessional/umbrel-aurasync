@@ -593,11 +593,11 @@ class TelemetryService:
         recommendations: list[str] = []
         if not i2c_loaded and not i2c_adapters:
             recommendations.append(
-                "Load the I2C device interface on the umbrelOS host: sudo modprobe i2c-dev"
+                "SMBus is not exposed by this host. RAM and motherboard RGB need advanced I2C host setup; USB HID devices are unaffected."
             )
         if not smbus_loaded and not i2c_adapters:
             recommendations.append(
-                "Load your SMBus controller driver: sudo modprobe i2c-i801 (Intel) or sudo modprobe i2c-piix4 (AMD)."
+                "No SMBus controller driver is visible. Chipset-specific I2C setup is optional and host-dependent (Intel i801, AMD piix4)."
             )
         if not i2c_adapters:
             recommendations.append(
@@ -605,7 +605,7 @@ class TelemetryService:
             )
         if not hid_devices:
             recommendations.append(
-                "No hidraw devices were visible. USB fan, AIO, and GPU controllers need USB HID access through the privileged controller container."
+                "No hidraw devices were visible. USB fan, AIO, and GPU controllers need a connected USB HID device and the hardware device-cgroup rules."
             )
 
         return {

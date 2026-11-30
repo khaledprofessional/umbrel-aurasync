@@ -46,7 +46,6 @@ FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
-        kmod \
         netcat-openbsd \
         libqt5core5a \
         libqt5dbus5 \

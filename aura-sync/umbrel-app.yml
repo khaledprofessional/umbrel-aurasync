@@ -2,11 +2,10 @@ manifestVersion: 1.1
 id: aura-sync
 storage:
   dataRoot: data
-category: utilities
+category: automation
 name: AuraSync
 version: "1.0.4"
 tagline: Telemetry-driven RGB lighting for every LED in your machine
-icon: https://raw.githubusercontent.com/khaledprofessional/umbrel-aurasync/main/aura-sync/icon.svg
 description: >-
   AuraSync turns the RGB hardware already inside your umbrelOS server into a live system display.
   It talks to a bundled OpenRGB SDK server to address individual LEDs on RAM sticks, ARGB fan
@@ -24,22 +23,28 @@ description: >-
   active telemetry view. Quiet hours dim or switch everything off on a schedule.
 
 
-  OpenRGB needs direct access to the host SMBus/I2C and USB HID devices. The bundled controller
-  container is therefore privileged and tries to load i2c-dev at startup. If your RAM sticks are
-  not detected, run `sudo modprobe i2c-dev` on the umbrelOS host once and restart the app. See the
-  README for Intel/AMD SMBus module names and diagnostics in the dashboard.
+  OpenRGB needs direct access to the host SMBus/I2C and USB HID devices. The dedicated hardware
+  container receives only the relevant device classes, and the dashboard reports detected devices
+  and diagnostics when a bus is unavailable. USB HID controllers need no host changes; RAM and
+  motherboard headers depend on the host exposing SMBus.
+releaseNotes: ""
+
 developer: AuraSync
 website: https://github.com/khaledprofessional/umbrel-aurasync
 dependencies: []
 repo: https://github.com/khaledprofessional/umbrel-aurasync
 support: https://github.com/khaledprofessional/umbrel-aurasync/issues
+
 port: 4287
 gallery: []
 path: ""
+
 defaultUsername: ""
 defaultPassword: ""
+
 permissions:
   - GPU
+
 widgets:
   - id: "rgb-status"
     type: "list-emoji"
@@ -70,6 +75,7 @@ widgets:
       subtext: "2.4 TB free"
       progressLabel: "🟦 Cyan · /mnt/data"
       progress: 0.68
-releaseNotes: >-
-  umbrelOS-matched neutral interface, per-zone and global manual colour controls, one-worker nginx and lighter uvicorn runtime, and a forced OpenRGB Direct-mode switch for DRAM lighting.
+
 submitter: AuraSync
+# TODO: replace with the URL of the AuraSync pull request before submitting.
+submission: https://github.com/getumbrel/umbrel-apps/pull/REPLACE_PR_NUMBER

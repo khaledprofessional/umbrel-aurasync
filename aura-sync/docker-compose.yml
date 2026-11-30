@@ -2,16 +2,25 @@ services:
   # ---------------------------------------------------------------------------
   # Hardware controller
   #
-  # OpenRGB is the only service that touches raw hardware. It is privileged
-  # because SMBus (DDR4/DDR5 RGB), USB HID (fans, AIOs, GPU logos), and some
-  # motherboard Super I/O controllers cannot be reached through a narrow,
-  # portable device allow-list: bus numbers differ on every machine.
+  # OpenRGB is the only service that touches raw hardware. Instead of privileged
+  # mode, it receives the host /dev tree read-write plus device-cgroup rules for
+  # the three device classes RGB controllers use: I2C/SMBus (major 89), USB
+  # device nodes (major 189) and the host's HID raw major, detected in
+  # exports.sh. Everything else on /dev stays blocked by the device cgroup.
   # ---------------------------------------------------------------------------
   openrgb:
-    image: ttl.sh/aurasync-openrgb-khaled:24h
-    restart: unless-stopped
-    privileged: true
+    # TODO: after publishing, replace the tag-only refs with
+    #       ghcr.io/<owner>/aurasync-*:<tag>@sha256:<multi-arch-digest>.
+    #       See scripts/pin-images.sh.
+    image: ghcr.io/khaledprofessional/aurasync-openrgb:1.0.4
+    restart: on-failure
     init: true
+    cap_add:
+      - SYS_RAWIO
+    device_cgroup_rules:
+      - "c 89:* rmw"
+      - "c 189:* rmw"
+      - "${APP_AURA_SYNC_HIDRAW_CGROUP_RULE:-c 1:3 rw}"
     environment:
       TZ: ${TZ:-Etc/UTC}
       OPENRGB_SERVER_PORT: "6742"
@@ -21,11 +30,7 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data/openrgb:/config
       - /dev:/dev
-      # Read-only host views. OpenRGB itself reads sysfs; the mounted modules
-      # directory lets the entrypoint attempt `modprobe i2c-dev` on the host.
       - /sys:/sys:ro
-      - /proc:/proc:ro
-      - /lib/modules:/lib/modules:ro
     healthcheck:
       test: ["CMD-SHELL", "nc -z 127.0.0.1 6742 || exit 1"]
       interval: 15s
@@ -37,8 +42,8 @@ services:
   # AuraSync API, telemetry collector, LED renderer, and webhook receiver
   # ---------------------------------------------------------------------------
   backend:
-    image: ttl.sh/aurasync-backend-khaled-v3:24h
-    restart: unless-stopped
+    image: ghcr.io/khaledprofessional/aurasync-backend:1.0.4
+    restart: on-failure
     init: true
     read_only: true
     user: "1000:1000"
@@ -94,8 +99,8 @@ services:
   # Static dashboard + same-origin API proxy
   # ---------------------------------------------------------------------------
   web:
-    image: ttl.sh/aurasync-web-khaled-v4:24h
-    restart: unless-stopped
+    image: ghcr.io/khaledprofessional/aurasync-web:1.0.4
+    restart: on-failure
     read_only: true
     cap_drop:
       - ALL

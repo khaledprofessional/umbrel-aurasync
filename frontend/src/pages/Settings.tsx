@@ -11,7 +11,6 @@ import {
 	Save,
 	Shield,
 	Sun,
-	Terminal,
 	Thermometer,
 	Trash2,
 	Zap,
@@ -410,11 +409,7 @@ export function Settings({bootstrap, live, onChanged, notify}: Props) {
 								<span>Host SMBus and HID interfaces look available.</span>
 							</div>
 						)}
-						<div className="command-block">
-							<Terminal size={15} />
-							<code>sudo modprobe i2c-dev && sudo modprobe i2c-i801</code>
-							<span>Intel host · use i2c-piix4 for AMD</span>
-						</div>
+						<p className="muted">SMBus enabling is optional and host-specific. USB HID devices do not need it. Advanced host setup is documented in the repository guide.</p>
 						<Button variant="secondary" size="sm" onClick={rescan} disabled={rescanning} icon={<RefreshCw size={14} className={rescanning ? 'spin' : ''} />}>
 							Rescan OpenRGB devices
 						</Button>

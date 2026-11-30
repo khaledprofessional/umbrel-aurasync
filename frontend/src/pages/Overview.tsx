@@ -142,10 +142,7 @@ export function Overview({bootstrap, live, onNavigate, onCreateMapping, onChange
 					<div className="notice__body">
 						<strong>SMBus visibility needs attention</strong>
 						<p>{warnings[0]}</p>
-						<div className="notice__command">
-							<code>sudo modprobe i2c-dev</code>
-							<span>then restart the app if RAM sticks are still missing</span>
-						</div>
+						<p>USB HID controllers still work. SMBus setup is optional and documented under Advanced host setup.</p>
 					</div>
 					<Button variant="quiet" size="sm" onClick={() => onNavigate('settings')} icon={<ArrowUpRight size={14} />}>
 						Diagnostics

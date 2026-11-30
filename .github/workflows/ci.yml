@@ -71,7 +71,8 @@ jobs:
           assert manifest["id"].startswith(store["id"])
           for service in ("openrgb", "backend", "web"):
               assert service in compose["services"], service
-          assert compose["services"]["openrgb"]["privileged"] is True
+          assert "privileged" not in compose["services"]["openrgb"]
+          assert "device_cgroup_rules" in compose["services"]["openrgb"]
           assert compose["services"]["app_proxy"]["environment"]["APP_PORT"] == 8080
           print("manifest and compose structure ok")
           PY

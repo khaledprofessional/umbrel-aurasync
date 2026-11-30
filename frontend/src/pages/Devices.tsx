@@ -168,7 +168,7 @@ export function Devices({bootstrap, live, onCreateMapping, onChanged, notify}: P
 						title={bootstrap.devices.length === 0 ? 'No lighting hardware discovered' : 'No matching devices'}
 						description={
 							bootstrap.devices.length === 0
-								? 'Check that i2c-dev is loaded on the umbrelOS host, that the OpenRGB container is privileged, and that your USB HID devices are connected.'
+								? 'Check that your USB HID devices are connected and that the host exposes SMBus/I2C if you expect RAM or motherboard lighting.'
 								: 'Try a different name, vendor, or zone name.'
 						}
 						action={

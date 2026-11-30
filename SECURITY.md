@@ -6,12 +6,12 @@ Open a private security advisory on the repository or email the maintainer liste
 
 ## Threat model
 
-AuraSync sits between the internet/LAN and a privileged OpenRGB container.
+AuraSync sits between the internet/LAN and a device-scoped OpenRGB container.
 
 - **Browser users** are authenticated by umbrelOS’s app proxy (including 2FA) before reaching the React UI or `/api/*`.
 - **Webhook callers** cannot use Umbrel cookies and must present a per-install bearer token.
 - **The backend** is unprivileged, has a read-only root filesystem, drops all Linux capabilities, and cannot write outside `/data`.
-- **OpenRGB** is privileged and must be, because SMBus/HID device paths are not portable; it has no published port and runs only the upstream server.
+- **OpenRGB** is not privileged. It receives only I2C, USB device, and HID device nodes through device-cgroup rules, plus `SYS_RAWIO` for SMBus ioctls; it has no published port and runs only the upstream server.
 - **Host telemetry** is mounted read-only; storage paths are resolved inside `/host/root` and cannot escape through `..` or symlinks.
 
 ## Secrets
