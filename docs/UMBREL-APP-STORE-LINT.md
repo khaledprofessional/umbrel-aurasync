@@ -157,6 +157,15 @@ Command: `npm run lint:apps -- aura-sync --check-images`
 
 `manifestVersion: 1.1`, `id` matches directory, `permissions: [GPU]` is allowed, port 4287 is structurally valid, `storage.dataRoot: data`, `app_proxy` host/port wiring, widget IDs/types/endpoints, `${APP_DATA_DIR}/data/...` bind mounts, and `exports.sh` `derive_entropy` usage. The vendored linter's own test suite passes (26/26). Python syntax compiles and `git diff --check` is clean.
 
+## Runtime verification on umbrelOS (amd64)
+
+AuraSync `1.0.5` was installed and updated through the community app store on an umbrelOS `2.1.0-beta.2` / Intel i5-10400F host:
+
+- `update_app` replaced the old `ttl.sh` containers; all three services now run the pinned `ghcr.io/khaledprofessional/aurasync-*:1.0.5@sha256:...` images and report healthy (`ready`, no operation failure).
+- The device-scoped OpenRGB container (no `privileged: true`) sees all six `/dev/i2c-*` buses, both `/dev/hidraw*` nodes, and USB device nodes. OpenRGB registered both Crucial DRAM controllers.
+- The backend discovered 2 devices with 16 addressable LEDs, `/api/diagnostics` returned no recommendations (`i2c_dev_loaded: true`, `smbus_loaded: true`, adapters and hidraw present), and a red `/api/test` frame produced `hardware.connected: true`, `last_write_error: null`.
+- USB HID control still needs a real HID device to exercise; the RGB-connected test host exposes SMBus/DRAM only.
+
 ## Bottom line
 
-Manifest, image, and access-model blockers are fixed. Remaining work is external: replace the submission placeholder when opening the official App Store PR, and verify install/open/restart/persistence through umbrelOS on both `amd64` and `arm64`. Because privileged mode was replaced with device-cgroup rules, re-test device discovery on the amd64 host that previously worked; if HID or I2C devices disappear, restore the documented privileged fallback rather than shipping a broken build.
+Manifest, image, and access-model blockers are fixed, and the device-scoped build has been verified end-to-end on an amd64 umbrelOS host. Remaining work is external: replace the submission placeholder when opening the official App Store PR, and repeat the install/open/restart/persistence check on `arm64` hardware.

@@ -25,7 +25,7 @@ If devices appear, you are done. The dashboard shows detected devices and a degr
 
 ### If device-scoped access loses a controller
 
-The device-cgroup rules cover I2C (major 89), USB device nodes (major 189), and the HID raw major detected in `exports.sh`. If a controller that previously worked disappears after this change, check the OpenRGB container log and the detected HID major first. As a last resort, the previous working fallback was:
+The device-cgroup rules cover I2C (major 89), USB device nodes (major 189), and the HID raw major detected in `exports.sh`. This setup was verified on an amd64 umbrelOS host (Intel SMBus plus two Crucial DRAM controllers); `/dev/i2c-*`, `/dev/hidraw*`, and USB nodes were all visible without privileged mode. If a controller that previously worked disappears on your host, check the OpenRGB container log and the detected HID major first. As a last resort, the previous working fallback was:
 
 ```yaml
 openrgb:
