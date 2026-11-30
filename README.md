@@ -77,12 +77,14 @@ It is packaged as a complete Umbrel Community App Store with an OpenRGB hardware
 
 ## Install on umbrelOS
 
-### 1. Publish the three images
+### 1. Images
 
-Container images must live in a public, permanent registry your Umbrel can pull from. The included GitHub Actions workflow builds `linux/amd64` and `linux/arm64` images and pushes them to GitHub Container Registry.
+AuraSync's three images are already published as public `linux/amd64` and `linux/arm64` packages in GitHub Container Registry, and `aura-sync/docker-compose.yml` pins the exact multi-arch digests. Installing this community store does not require building anything.
+
+If you fork the repository and publish under your own namespace:
 
 ```bash
-# 1. Push this repository to GitHub (for example github.com/yourname/umbrel-aurasync).
+# 1. Push your fork to GitHub (for example github.com/yourname/umbrel-aurasync).
 # 2. Point the app at your registry namespace.
 bash scripts/configure-registry.sh yourname
 
@@ -103,8 +105,8 @@ ghcr.io/yourname/aurasync-openrgb:1.0.4
 
 After the first push, open each package in GitHub → **Packages** → **Package settings** and set visibility to **Public**. Umbrel cannot pull private packages. `exports.sh` already points at the same owner and tag.
 
-> For an official App Store submission, pin the multi-arch image digests after publishing:
-> `bash scripts/pin-images.sh`. The current `ttl.sh` URLs are expired and must not be shipped.
+> For an official App Store submission, pin the published multi-arch image digests with
+> `bash scripts/pin-images.sh` before opening the pull request.
 
 ### 2. Add the community store
 

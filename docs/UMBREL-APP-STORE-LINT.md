@@ -124,13 +124,14 @@ From the official package/test skills:
 
 Command: `npm run lint:apps -- aura-sync --check-images`
 
-**3 errors, 8 warnings.** The errors are intentionally manual: the three images must be published and pinned before the app can ship.
+**0 errors, 8 warnings.** The three public GHCR images are published for `linux/amd64` and `linux/arm64` and pinned to their multi-arch digests in `aura-sync/docker-compose.yml`.
 
-### Errors (blockers)
+### Resolved blockers
 
-| Rule | Location | Problem / fix |
+| Rule | Location | Resolution |
 | --- | --- | --- |
-| `image.pinned` | `aura-sync/docker-compose.yml:15`, `:45`, `:102` | The GHCR refs are still tag-only. Publish the three images, make the packages public, then run `bash scripts/pin-images.sh` to add the multi-arch `@sha256:<digest>` pins. The old `ttl.sh/...:24h` tags are expired and were replaced by these GHCR refs. |
+| `image.pinned` | `aura-sync/docker-compose.yml` | `scripts/pin-images.sh` verified each public tag and wrote the `@sha256:<multi-arch-digest>` pins. |
+| `image.architecture` | GHCR packages | `.github/workflows/release.yml` now builds each architecture on a native GitHub runner and merges the two digests into one manifest. QEMU was dropped because pnpm crashed with `Illegal instruction` on emulated arm64. |
 | `submission` (not an error, but not final) | `aura-sync/umbrel-app.yml` | The linter accepts the placeholder URL, but it must be replaced with the real App Store PR URL before submission. |
 
 ### Warnings (justify in the PR)
@@ -150,6 +151,7 @@ Command: `npm run lint:apps -- aura-sync --check-images`
 - `exports.sh` detects the host's dynamic HID raw major and exports a narrow cgroup rule; falls back to a harmless no-op rule when hidraw is absent.
 - Dashboard, diagnostics, README, security, and architecture docs were updated to describe optional host setup and degraded behavior rather than required SSH commands.
 - `scripts/pin-images.sh` validates that each GHCR tag is public and multi-arch before writing image digests.
+- The release workflow builds `linux/amd64` on `ubuntu-latest` and `linux/arm64` on `ubuntu-24.04-arm`, then merges the two per-architecture manifests instead of emulating arm64 with QEMU.
 
 ### Checks that pass
 
@@ -157,4 +159,4 @@ Command: `npm run lint:apps -- aura-sync --check-images`
 
 ## Bottom line
 
-All manifest and access-model blockers that can be fixed locally are fixed. Remaining work is external: publish and pin the images, replace the submission placeholder, and verify install/open/restart/persistence through umbrelOS on both `amd64` and `arm64`. Because privileged mode was replaced with device-cgroup rules, re-test device discovery on the amd64 host that previously worked; if HID or I2C devices disappear, restore the documented privileged fallback rather than shipping a broken build.
+Manifest, image, and access-model blockers are fixed. Remaining work is external: replace the submission placeholder when opening the official App Store PR, and verify install/open/restart/persistence through umbrelOS on both `amd64` and `arm64`. Because privileged mode was replaced with device-cgroup rules, re-test device discovery on the amd64 host that previously worked; if HID or I2C devices disappear, restore the documented privileged fallback rather than shipping a broken build.
