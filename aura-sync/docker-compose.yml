@@ -10,7 +10,7 @@ services:
   # ---------------------------------------------------------------------------
   openrgb:
     # Images are pinned to public multi-arch digests by scripts/pin-images.sh.
-    image: ghcr.io/khaledprofessional/aurasync-openrgb:1.0.4@sha256:231796b7fbf4797b74df371846f9578e32fda9a86dc1f26a91637edd5319c148
+    image: ghcr.io/khaledprofessional/aurasync-openrgb:1.0.5@sha256:24c1ca3c5ab899de60cbd0e95ff3a3f05a24d742bd66cbb4966863c8f4cd645b
     restart: on-failure
     init: true
     cap_add:
@@ -40,7 +40,7 @@ services:
   # AuraSync API, telemetry collector, LED renderer, and webhook receiver
   # ---------------------------------------------------------------------------
   backend:
-    image: ghcr.io/khaledprofessional/aurasync-backend:1.0.4@sha256:1304e1be8c5d5d76d3df7a70da3409cd6f116f9bfa15958dc4401cecd5a851a7
+    image: ghcr.io/khaledprofessional/aurasync-backend:1.0.5@sha256:03a4800395faee3d7bc0b7eb885193714505c6adbbe0eb9fd0af75fdcc3b5a82
     restart: on-failure
     init: true
     read_only: true
@@ -97,7 +97,7 @@ services:
   # Static dashboard + same-origin API proxy
   # ---------------------------------------------------------------------------
   web:
-    image: ghcr.io/khaledprofessional/aurasync-web:1.0.4@sha256:b01974c84f9e7d37349ddc45ce15bed54705da8b473c570fae029d71ad67d98f
+    image: ghcr.io/khaledprofessional/aurasync-web:1.0.5@sha256:e1e7112e7a3cc109b16ca98fbad59d83510b4d466ee8962256a4bda940b128c6
     restart: on-failure
     read_only: true
     cap_drop:
