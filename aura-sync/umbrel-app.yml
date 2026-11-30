@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: automation
 name: AuraSync
-version: "1.0.4"
+version: "1.0.5"
 tagline: Telemetry-driven RGB lighting for every LED in your machine
 description: >-
   AuraSync turns the RGB hardware already inside your umbrelOS server into a live system display.

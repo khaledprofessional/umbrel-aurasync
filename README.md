@@ -88,19 +88,19 @@ If you fork the repository and publish under your own namespace:
 # 2. Point the app at your registry namespace.
 bash scripts/configure-registry.sh yourname
 
-# 3. Publish 1.0.4.
+# 3. Publish 1.0.5.
 git add -A
 git commit -m "Configure AuraSync for yourname"
-git tag v1.0.4
+git tag v1.0.5
 git push origin main --tags
 ```
 
 The **Publish images** workflow creates:
 
 ```text
-ghcr.io/yourname/aurasync-backend:1.0.4
-ghcr.io/yourname/aurasync-web:1.0.4
-ghcr.io/yourname/aurasync-openrgb:1.0.4
+ghcr.io/yourname/aurasync-backend:1.0.5
+ghcr.io/yourname/aurasync-web:1.0.5
+ghcr.io/yourname/aurasync-openrgb:1.0.5
 ```
 
 After the first push, open each package in GitHub → **Packages** → **Package settings** and set visibility to **Public**. Umbrel cannot pull private packages. `exports.sh` already points at the same owner and tag.
